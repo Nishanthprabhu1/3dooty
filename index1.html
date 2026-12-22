@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Decode the Pukhoor | Toda Cafe • Hotel Gem Park Ooty</title>
+
+  <!-- A-Frame + MindAR Image Tracking -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #111014;
+      --cream: #f5efe2;
+      --gold: #d4af37;
+      --toda-red: #b22222;
+      --ink: #1a1a1f;
+      --muted: #c8c2b4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent; /* Must stay transparent so camera feed shows */
+      color: var(--cream);
+    }
+
+    /* Toda-inspired geometric top stripe */
+    .pukhoor-stripe {
+      height: 6px;
+      width: 100%;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--toda-red) 0px,
+        var(--toda-red) 14px,
+        #121216 14px,
+        #121216 24px,
+        var(--cream) 24px,
+        var(--cream) 30px
+      );
+    }
+
+    /* Start / Landing Overlay */
+    #startScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: radial-gradient(circle at top, #261b1c 0%, var(--bg-dark) 68%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: opacity 0.3s ease;
+    }
+
+    #startScreen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .start-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 28px 24px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .hero-title {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 12px;
+    }
+
+    .hero-sub {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 340px;
+      margin-bottom: 28px;
+    }
+
+    .motif-chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 30px;
+    }
+
+    .motif-chip {
+      font-size: 11px;
+      padding: 5px 11px;
+      border-radius: 20px;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--cream);
+    }
+
+    .btn-primary {
+      width: 100%;
+      max-width: 290px;
+      background: linear-gradient(135deg, #d4af37, #b58e22);
+      color: #111014;
+      border: none;
+      border-radius: 30px;
+      padding: 14px 24px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(212, 175, 55, 0.28);
+      margin-bottom: 12px;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      max-width: 290px;
+      background: transparent;
+      color: var(--cream);
+      border: 1px solid rgba(245, 239, 226, 0.3);
+      border-radius: 30px;
+      padding: 11px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Top HUD during AR Scan */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .hud-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: linear-gradient(to bottom, rgba(17, 16, 20, 0.85), transparent);
+    }
+
+    .status-pill {
+      pointer-events: auto;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: rgba(17, 16, 20, 0.78);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      color: var(--gold);
+      backdrop-filter: blur(8px);
+    }
+
+    .status-pill.locked {
+      background: rgba(178, 34, 34, 0.9);
+      border-color: var(--cream);
+      color: #fff;
+    }
+
+    .preview-toggle {
+      pointer-events: auto;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: rgba(17, 16, 20, 0.78);
+      border: 1px solid rgba(245, 239, 226, 0.3);
+      color: var(--cream);
+      cursor: pointer;
+    }
+
+    /* Manual Motif Picker Bar (for testing / fallback) */
+    #motifPicker {
+      position: fixed;
+      bottom: 22px;
+      left: 12px;
+      right: 12px;
+      z-index: 22;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      justify-content: center;
+      padding-bottom: 4px;
+    }
+
+    #motifPicker.hidden {
+      display: none;
+    }
+
+    .picker-btn {
+      flex-shrink: 0;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      background: rgba(17, 16, 20, 0.85);
+      color: var(--cream);
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+    }
+
+    .picker-btn.active {
+      background: var(--gold);
+      color: #111014;
+    }
+
+    /* Sliding Decoder Card */
+    #decoderCard {
+      position: fixed;
+      bottom: 72px;
+      left: 16px;
+      right: 16px;
+      max-width: 440px;
+      margin: 0 auto;
+      z-index: 30;
+      background: rgba(20, 18, 22, 0.94);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+      transform: translateY(130%);
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    #decoderCard.visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .card-body {
+      padding: 16px 18px 18px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .card-tag {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.6px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: #e6a8a8;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .card-fact {
+      font-size: 12px;
+      line-height: 1.45;
+      background: rgba(178, 34, 34, 0.16);
+      border-left: 3px solid var(--toda-red);
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: var(--cream);
+      margin-bottom: 12px;
+    }
+
+    .card-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .audio-btn {
+      background: rgba(212, 175, 55, 0.14);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+
+    .gi-badge {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Landing Screen -->
+  <section id="startScreen">
+    <div class="pukhoor-stripe"></div>
+    <div class="start-content">
+      <div class="eyebrow">Toda Cafe • Hotel Gem Park Ooty</div>
+      <h1 class="hero-title">Decode the Pukhoor</h1>
+      <p class="hero-sub">
+        Point your camera at any red-and-black embroidered coaster on your table to reveal the story woven into every geometric stitch.
+      </p>
+      <div class="motif-chips">
+        <span class="motif-chip">GI-Tagged Craft</span>
+        <span class="motif-chip">4 Coaster Stories</span>
+        <span class="motif-chip">Audio Guide</span>
+      </div>
+      <button id="startBtn" class="btn-primary">Start Coaster Scanner</button>
+      <button id="demoBtn" class="btn-secondary">Preview Stories Without Camera</button>
+    </div>
+    <div class="pukhoor-stripe"></div>
+  </section>
+
+  <!-- Live AR HUD -->
+  <div class="hud-top">
+    <div class="pukhoor-stripe"></div>
+    <div class="hud-bar">
+      <div id="statusPill" class="status-pill">Point camera at a coaster</div>
+      <button id="togglePickerBtn" class="preview-toggle">All Motifs</button>
+    </div>
+  </div>
+
+  <!-- A-Frame + MindAR Scene -->
+  <!-- Requires targets.mind compiled from your 4 coaster designs -->
+  <a-scene
+    id="arScene"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; maxTrack: 1; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- Target 0: Hill Peaks Motif -->
+    <a-entity id="target-0" mindar-image-target="targetIndex: 0">
+      <a-ring position="0 0 0.02" radius-inner="0.44" radius-outer="0.48" color="#D4AF37"
+        animation="property: scale; to: 1.08 1.08 1; dir: alternate; dur: 900; loop: true"></a-ring>
+      <a-plane position="0 0.56 0.03" width="0.9" height="0.18" color="#111014" opacity="0.88">
+        <a-text value="NILGIRI PEAKS MOTIF" align="center" color="#D4AF37" width="1.6" position="0 0 0.01"></a-text>
+      </a-plane>
+    </a-entity>
+
+    <!-- Target 1: Oil Lamp Motif -->
+    <a-entity id="target-1" mindar-image-target="targetIndex: 1">
+      <a-ring position="0 0 0.02" radius-inner="0.44" radius-outer="0.48" color="#D4AF37"
+        animation="property: scale; to: 1.08 1.08 1; dir: alternate; dur: 900; loop: true"></a-ring>
+      <a-plane position="0 0.56 0.03" width="0.9" height="0.18" color="#111014" opacity="0.88">
+        <a-text value="SACRED LAMP MOTIF" align="center" color="#D4AF37" width="1.6" position="0 0 0.01"></a-text>
+      </a-plane>
+    </a-entity>
+
+    <!-- Target 2: Shola Forest Motif -->
+    <a-entity id="target-2" mindar-image-target="targetIndex: 2">
+      <a-ring position="0 0 0.02" radius-inner="0.44" radius-outer="0.48" color="#D4AF37"
+        animation="property: scale; to: 1.08 1.08 1; dir: alternate; dur: 900; loop: true"></a-ring>
+      <a-plane position="0 0.56 0.03" width="0.9" height="0.18" color="#111014" opacity="0.88">
+        <a-text value="SHOLA FLORA MOTIF" align="center" color="#D4AF37" width="1.6" position="0 0 0.01"></a-text>
+      </a-plane>
+    </a-entity>
+
+    <!-- Target 3: Reverse-Side Stitch Technique -->
+    <a-entity id="target-3" mindar-image-target="targetIndex: 3">
+      <a-ring position="0 0 0.02" radius-inner="0.44" radius-outer="0.48" color="#B22222"
+        animation="property: scale; to: 1.08 1.08 1; dir: alternate; dur: 900; loop: true"></a-ring>
+      <a-plane position="0 0.56 0.03" width="0.95" height="0.18" color="#111014" opacity="0.88">
+        <a-text value="REVERSE-SIDE WEAVE" align="center" color="#D4AF37" width="1.6" position="0 0 0.01"></a-text>
+      </a-plane>
+    </a-entity>
+
+  </a-scene>
+
+  <!-- Decoder Drawer -->
+  <article id="decoderCard" aria-live="polite">
+    <div class="pukhoor-stripe"></div>
+    <div class="card-body">
+      <div class="card-top">
+        <span id="cardTag" class="card-tag">Motif 01</span>
+        <button id="closeCardBtn" class="close-btn" aria-label="Close card">&times;</button>
+      </div>
+      <h2 id="cardTitle" class="card-title"></h2>
+      <div id="cardSub" class="card-sub"></div>
+      <p id="cardDesc" class="card-desc"></p>
+      <div id="cardFact" class="card-fact"></div>
+      <div class="card-actions">
+        <button id="audioBtn" class="audio-btn">Listen to Story</button>
+        <span class="gi-badge">GI-Tagged Nilgiri Craft</span>
+      </div>
+    </div>
+  </article>
+
+  <!-- Fallback / Pitch Preview Bar -->
+  <nav id="motifPicker" class="hidden">
+    <button class="picker-btn" data-index="0">1. Hill Peaks</button>
+    <button class="picker-btn" data-index="1">2. Oil Lamp</button>
+    <button class="picker-btn" data-index="2">3. Shola Flora</button>
+    <button class="picker-btn" data-index="3">4. The Craft</button>
+  </nav>
+
+  <script>
+    const MOTIFS = [
+      {
+        tag: "Coaster 01 • Landscape",
+        title: "Nilgiri Mountain Peaks",
+        sub: "Geometric Peak & Ridge Pattern",
+        desc: "Triangular and stepped diamond lines echo the rolling grasslands and steep ridges of the Nilgiris surrounding Toda hamlets (munds). Each zig-zag row is stitched strictly by counting warp and weft threads.",
+        fact: "Color meaning: Red threads reflect vitality and nature; black threads represent strength and balance against the unbleached cotton cloth."
+      },
+      {
+        tag: "Coaster 02 • Heritage",
+        title: "The Sacred Oil Lamp",
+        sub: "Stacked Symmetrical Motif",
+        desc: "Balanced horizontal bands and tapering diamond blocks recall the ceremonial oil lamps kept inside traditional Toda dairy temples, reflecting the community's quiet spiritual connection to buffaloes and hill shrines.",
+        fact: "Every pattern is passed down orally between generations of Toda women without stencils, sketches, or printed grids."
+      },
+      {
+        tag: "Coaster 03 • Ecosystem",
+        title: "Shola Forest Flora",
+        sub: "Repeating Blossom & Berry Cluster",
+        desc: "Tightly clustered red-and-black florets symbolize native flowers and fruits found in the high-altitude Shola forests of Ooty—linking everyday garments directly to local biodiversity.",
+        fact: "Traditional Toda embroidery is traditionally stitched on coarse off-white handwoven cotton so each square forms a crisp, raised grid."
+      },
+      {
+        tag: "Coaster 04 • Technique",
+        title: "The Reverse-Side Secret",
+        sub: "Embroidery That Looks Like Weaving",
+        desc: "Unlike most embroidery styles worked on the front face, artisans stitch Pukhoor from the back of the fabric—lifting only a few threads at a time so the finished front resembles a thick, reversible woven tapestry.",
+        fact: "Verify final local motif names with Toda artisans if turning this coaster series into a printed edition or merchandise QR line."
+      }
+    ];
+
+    const startScreen = document.getElementById('startScreen');
+    const startBtn = document.getElementById('startBtn');
+    const demoBtn = document.getElementById('demoBtn');
+    const sceneEl = document.getElementById('arScene');
+    const statusPill = document.getElementById('statusPill');
+    const togglePickerBtn = document.getElementById('togglePickerBtn');
+    const motifPicker = document.getElementById('motifPicker');
+    const pickerBtns = document.querySelectorAll('.picker-btn');
+    const decoderCard = document.getElementById('decoderCard');
+    const cardTag = document.getElementById('cardTag');
+    const cardTitle = document.getElementById('cardTitle');
+    const cardSub = document.getElementById('cardSub');
+    const cardDesc = document.getElementById('cardDesc');
+    const cardFact = document.getElementById('cardFact');
+    const closeCardBtn = document.getElementById('closeCardBtn');
+    const audioBtn = document.getElementById('audioBtn');
+
+    let currentIndex = null;
+    let isSpeaking = false;
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      isSpeaking = false;
+      audioBtn.textContent = 'Listen to Story';
+    }
+
+    function showMotif(index, fromCamera = false) {
+      const m = MOTIFS[index];
+      if (!m) return;
+
+      if (currentIndex !== index) stopSpeech();
+      currentIndex = index;
+
+      cardTag.textContent = m.tag;
+      cardTitle.textContent = m.title;
+      cardSub.textContent = m.sub;
+      cardDesc.textContent = m.desc;
+      cardFact.textContent = m.fact;
+      decoderCard.classList.add('visible');
+
+      pickerBtns.forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.index) === index);
+      });
+
+      if (fromCamera) {
+        statusPill.textContent = `Locked: ${m.title}`;
+        statusPill.classList.add('locked');
+      }
+    }
+
+    function attachMindARListeners() {
+      const arSystem = sceneEl.systems['mindar-image-system'];
+
+      startBtn.addEventListener('click', () => {
+        startScreen.classList.add('hidden');
+        statusPill.textContent = 'Point camera at a coaster';
+        arSystem.start();
+      });
+
+      MOTIFS.forEach((_, idx) => {
+        const entity = document.getElementById(`target-${idx}`);
+        if (!entity) return;
+
+        entity.addEventListener('targetFound', () => {
+          showMotif(idx, true);
+        });
+
+        entity.addEventListener('targetLost', () => {
+          statusPill.textContent = 'Coaster out of view — keep reading';
+          statusPill.classList.remove('locked');
+        });
+      });
+    }
+
+    if (sceneEl.hasLoaded) {
+      attachMindARListeners();
+    } else {
+      sceneEl.addEventListener('loaded', attachMindARListeners);
+    }
+
+    // Preview mode without camera (great for laptop/table demos)
+    demoBtn.addEventListener('click', () => {
+      startScreen.classList.add('hidden');
+      motifPicker.classList.remove('hidden');
+      statusPill.textContent = 'Preview Mode';
+      showMotif(0, false);
+    });
+
+    togglePickerBtn.addEventListener('click', () => {
+      motifPicker.classList.toggle('hidden');
+    });
+
+    pickerBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        showMotif(Number(btn.dataset.index), false);
+      });
+    });
+
+    closeCardBtn.addEventListener('click', () => {
+      stopSpeech();
+      decoderCard.classList.remove('visible');
+      pickerBtns.forEach((b) => b.classList.remove('active'));
+    });
+
+    // Built-in Web Speech narration
+    audioBtn.addEventListener('click', () => {
+      if (currentIndex === null || !('speechSynthesis' in window)) {
+        audioBtn.textContent = 'Audio unavailable';
+        return;
+      }
+      if (isSpeaking) {
+        stopSpeech();
+        return;
+      }
+      const m = MOTIFS[currentIndex];
+      const text = `${m.title}. ${m.desc} ${m.fact}`;
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 0.96;
+      utter.onend = () => stopSpeech();
+      utter.onerror = () => stopSpeech();
+      isSpeaking = true;
+      audioBtn.textContent = 'Stop Audio';
+      window.speechSynthesis.speak(utter);
+    });
+  </script>
+</body>
+</html>
